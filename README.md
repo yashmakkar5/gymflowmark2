@@ -1,198 +1,122 @@
-# GymFlow — Multi-Tenant Gym Management SaaS
+# GymFlow
 
-[![Node.js Version](https://img.shields.io/badge/Node.js-v20%2B-green.svg)](https://nodejs.org/)
-[![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Architecture](https://img.shields.io/badge/Architecture-Multi--Tenant%20SaaS-orange.svg)](#architecture--security)
-[![Database](https://img.shields.io/badge/Database-MongoDB%20%2F%20Mongoose-brightgreen.svg)](https://mongoosejs.com/)
+A multi-tenant gym management SaaS application built with **React**, **Node.js**, **Express**, **MongoDB**, **JWT**, and **Multer**.
 
-A modern, high-performance gym management platform designed to replace bloated legacy software with a fast, dark-first operational desk. Built with **Node.js, Express, MongoDB, JWT, Multer, and Vanilla ES6**.
+GymFlow is designed to replace slow, cluttered gym admin panels with a fast, dark-first interface for managing members, front-desk check-ins, subscriptions, GST billing, trainers, and group classes.
 
 ---
 
-## 📌 Why GymFlow Was Built
+## Why I Built This
 
-Most gym management systems today suffer from three problems:
-1. **Clunky legacy software**: Built in the late 2000s, overloaded with unnecessary tabs, slow load times, and poor UX.
-2. **Peak-hour bottlenecks**: During morning (7–9 AM) and evening (6–8 PM) rushes, front-desk staff need to check in arriving members in under 2 seconds. Multi-page navigation causes front-desk queues.
-3. **Fragmented billing & compliance**: Tracking renewals on WhatsApp and messy spreadsheets leads to revenue leakage and manual GST invoice calculations.
+Most local gym management tools are either bloated legacy desktop apps or spreadsheets paired with manual WhatsApp reminders. During peak morning and evening hours, front-desk staff need to check members in within seconds, track expiring plans before revenue leaks, and generate proper GST receipts without jumping through five different screens.
 
-**GymFlow** was engineered from the ground up to solve these pain points:
-- **Fast Attendance Desk**: Autocomplete lookup with 1-click toggle (`< 2s` check-in/out).
-- **Automated Billing Engine**: 18% inclusive GST calculation and printable, compliant tax receipts.
-- **Enterprise Multi-Tenancy**: Logical database separation ensuring complete data isolation between gym tenants.
-- **High-Density, Dark-First Interface**: Clean typography, 1px zinc borders, and zero gratuitous gradients—built for staff who spend 8+ hours in the dashboard.
+GymFlow brings those workflows into a single, responsive React workspace backed by a multi-tenant Express API.
 
 ---
 
-## 🏗️ Architecture & Engineering Highlights
+## Tech Stack
 
-```
-┌────────────────────────────────────────────────────────────────────────┐
-│                        FRONTEND (SPA Architecture)                     │
-│    Vanilla ES6 Modules • Custom CSS System • Zero Third-Party Bloat    │
-└───────────────────────────────────┬────────────────────────────────────┘
-                                    │ HTTP Requests (Bearer JWT / Multipart)
-                                    ▼
-┌────────────────────────────────────────────────────────────────────────┐
-│                     EXPRESS.JS BACKEND PIPELINE                        │
-│  ├── CORS & JSON Body Parser                                           │
-│  ├── Static File Hosting (/uploads/avatars, SPA Assets)                │
-│  ├── JWT Authentication & Tenant Scoping Guard (req.user.gymId)        │
-│  ├── Multer File Upload Stream (MIME whitelist, 5MB ceiling)           │
-│  └── Modular REST Routers (Members, Attendance, Payments, Plans)       │
-└───────────────────────────────────┬────────────────────────────────────┘
-                                    │ Strictly Scoped Mongoose Queries
-                                    ▼
-┌────────────────────────────────────────────────────────────────────────┐
-│                        MONGODB DATA LAYER                              │
-│  ├── Gym Tenants (Profiles, Settings, Turnstile Rules)                 │
-│  ├── Users & Staff (bcrypt Salt-Hashed Passwords, RBAC)                │
-│  ├── Members CRM (Compound Indexed: { gymId: 1, phone: 1 })            │
-│  └── Attendance & Payments (Sub-5ms Lookups, Aggregation Pipelines)    │
-└────────────────────────────────────────────────────────────────────────┘
-```
-
-### 1. Multi-Tenant Security by Design
-GymFlow uses a **shared-database, shared-schema** multi-tenant model with strict logical data isolation:
-- The backend **never trusts client-supplied tenant identifiers** (e.g. `req.body.gymId` or query params).
-- The authenticated user's `gymId` is extracted directly from the cryptographically signed JWT payload in `backend/middleware/auth.js`.
-- Every database query is strictly scoped to `req.user.gymId`. An automated test suite verifies that Gym 2 (`rohan@crossfitelevate.in`) cannot read or mutate records belonging to Gym 1 (`vikram@ironhouse.in`).
-
-### 2. Multer Multipart Upload Pipeline
-- Integrated in `backend/middleware/upload.js` for member photo verification and staff profiles.
-- Validates binary stream MIME types (whitelist: JPEG, PNG, WebP) and caps sizes at 5MB to prevent DoS storage exhaustion.
-- Generates collision-free disk filenames using timestamp hashes (`avatar-${Date.now()}-${random}.png`).
-
-### 3. Deliberate Frontend Decisions: Why Vanilla ES6?
-- **Zero build toolchain overhead**: No webpack, Vite, or Babel required to run or evaluate the project. Instant clone-and-run experience.
-- **Sub-50ms render latency**: Direct DOM manipulation without virtual DOM reconciliation overhead.
-- **Custom SVG Data Visualizations**: Pure SVG revenue trajectories and attendance bar charts—no 500KB chart library bundles.
-
-### 4. Dual-Mode Database Resilience
-- `backend/config/db.js` connects to any production MongoDB cluster via `MONGODB_URI`.
-- If no external database is configured, it automatically spins up an embedded in-memory MongoDB instance (`mongodb-memory-server`) pre-loaded with realistic seed data. Anyone can test the application with **zero local database setup**.
+- **Frontend:** React 19, Vite, custom CSS design system (`#09090B` dark palette), SVG charts, and `sakura-rain` for subtle ambient UI effects.
+- **Backend:** Node.js, Express.js, modular route/controller structure with `asyncHandler`.
+- **Database:** MongoDB with Mongoose ODM (plus `mongodb-memory-server` fallback for zero-config local runs).
+- **Auth & Security:** Stateless JWT authentication (`Authorization: Bearer <token>`), `bcryptjs` password hashing, and strict `gymId` tenant scoping.
+- **File Uploads:** Multer disk storage with MIME-type validation and 5MB size limits for member profile avatars.
 
 ---
 
-## ⚡ Core Operational Features
+## Core Features
 
-| Feature | Operational Capability | Implementation Details |
-|---|---|---|
-| **Executive Dashboard** | Real-time overview of active members, revenue, turnstile traffic, and churn risk. | Time-aware greeting, SVG revenue curves, 1-click renewal quick-actions. |
-| **Members Directory & CRM** | Complete member profiles, attendance histories, emergency contacts, and medical notes. | High-density data table, live debounced search, status filter pills (*Active, Expiring, Expired*). |
-| **Fast Attendance Desk** | Turnstile speed check-in/out for front-desk staff. | Sub-2s lookups via compound index `{ gymId: 1, date: 1, memberId: 1 }`, live occupancy counter. |
-| **Billing & 18% GST Invoices** | Financial transaction ledger and compliant tax invoices. | Inclusive GST calculation, UPI/Cash/Card ledger, browser-printable receipt modal. |
-| **Tier & Plan Admin** | Flexible membership tiers (Monthly, Quarterly, Annual Pro). | Active subscriber count tracking, feature flags, self-serve plan creation. |
-| **Trainers & Classes** | Coach rosters and group workout session scheduling. | Shift schedules, capacity meters, real-time seat reservation & cancellation. |
-| **Business Intelligence** | Executive unit economics and retention analytics. | Monthly retention rates, payment channel distribution, 1-click CSV export. |
-| **Command Palette (`Ctrl + K`)** | Global keyboard-driven navigation across screens and members. | Custom modal overlay with hotkey listeners and instant member search. |
+- **Dashboard:** Live KPIs (active members, today's attendance, monthly revenue, expiring plans), SVG revenue trajectory & weekly attendance charts, activity feed, and 1-click renewal shortcuts.
+- **Members CRM:** Searchable and filterable member table (*All, Active, Expiring Soon, Expired*), grouped Add Member modal, and a 4-tab member profile (*Overview, Attendance, Payments, Membership History*) with avatar upload.
+- **Fast Attendance Desk:** Instant search autocomplete with 1-click check-in / check-out toggle and live floor occupancy counter.
+- **Plans & Subscriptions:** Create, edit, and archive membership tiers with active subscriber counts.
+- **Billing & GST Invoices:** Payment ledger supporting UPI, Cash, Card, and NetBanking, plus printable 18% inclusive GST tax receipts.
+- **Trainers & Classes:** Coach roster with shift schedules, group class calendar, capacity bars, and seat booking.
+- **Reports & Settings:** Retention metrics, payment channel breakdown, CSV report export, gym profile/GSTIN configuration, and team role management.
+- **Command Palette (`Ctrl + K`):** Keyboard-driven navigation and quick member lookup across the app.
 
 ---
 
-## 🚀 Quick Start (Local Setup)
+## Getting Started
 
 ### Prerequisites
-- [Node.js](https://nodejs.org/) (v18 or higher)
-- npm (bundled with Node)
+- Node.js (v18+)
+- npm
 
-### 1. Clone & Install
+### 1. Install dependencies
 ```bash
-git clone https://github.com/yashmakkar5/gymflowmark2.git
-cd gymflowmark2
 npm install
 ```
 
-### 2. Run the Application
+### 2. Build the React frontend
+```bash
+npm run build
+```
+
+### 3. Start the server
 ```bash
 npm start
 ```
-The server will start at: **`http://localhost:5000`**
+The app will be available at **`http://localhost:5000`**.
 
-### 3. Demo Credentials
-The database automatically seeds realistic Indian gym data on startup:
+For frontend development with hot reload:
+```bash
+# Terminal 1 (Backend)
+npm run dev
 
-| Role | Gym / Tenant | Email | Password |
+# Terminal 2 (Vite React Dev Server)
+npm run dev:client
+```
+
+### Demo Accounts
+On startup, the database seeds sample data for two gyms so you can test both normal operations and multi-tenant isolation:
+
+| Role | Gym | Email | Password |
 |---|---|---|---|
-| **Gym Owner** | Iron House Fitness (Mumbai) | `vikram@ironhouse.in` | `admin123` |
-| **Front Desk** | Iron House Fitness (Mumbai) | `pooja@ironhouse.in` | `staff123` |
-| **Multi-Tenant Test** | CrossFit Elevate (Bengaluru) | `rohan@crossfitelevate.in` | `admin123` |
-
-*(Tip: Click the **"Use Demo"** button on the login screen for 1-click sign in)*
+| Owner | Iron House Fitness | `vikram@ironhouse.in` | `admin123` |
+| Front Desk | Iron House Fitness | `pooja@ironhouse.in` | `staff123` |
+| Owner (Tenant 2) | CrossFit Elevate | `rohan@crossfitelevate.in` | `admin123` |
 
 ---
 
-## 🧪 Automated Testing
-
-GymFlow includes an end-to-end integration test suite verifying authentication, multi-tenancy isolation, database queries, and Multer file uploads:
+## Running Tests
 
 ```bash
 npm test
 ```
-
-### Test Suite Execution Output:
-```text
-🧪 Starting GymFlow Automated API Verification...
-
-1. Testing /api/health ...
-   ✅ Health check passed.
-2. Testing /api/auth/login (Iron House Fitness) ...
-   ✅ Authentication successful. Received Bearer token.
-3. Testing Multi-Tenant Data Isolation ...
-   ✅ Tenant isolation verified: Gym 1 has 16 members, Gym 2 has 0 members.
-4. Testing /api/dashboard ...
-   ✅ Dashboard stats loaded. Monthly Revenue: ₹1,499
-5. Testing Member Creation & Profile ...
-   ✅ Member created: Sunil Gavaskar
-   ✅ Member profile CRM loaded with attendance and payment history.
-5b. Testing Multer Member Avatar Upload (/api/members/:id/avatar) ...
-   ✅ Multer image upload verified: /uploads/avatars/avatar-xxx.png
-6. Testing /api/attendance/toggle ...
-   ✅ Member fast checked in.
-   ✅ Member fast checked out.
-7. Testing /api/payments and receipt generator ...
-   ✅ Tax invoice receipt verified with GST breakdown.
-8. Testing Plans, Trainers, Classes, and Executive Reports ...
-   ✅ All administrative modules responding with 200 OK.
-
-🎉 ALL GYMFLOW TESTS PASSED SUCCESSFULLY! Ready for production deployment.
-```
+Runs the end-to-end API test suite (`backend/test/api.test.js`) covering health checks, JWT login, multi-tenant data isolation, member CRUD, Multer avatar uploads, attendance toggling, GST receipts, and reports.
 
 ---
 
-## 📂 Project Structure
+## Project Structure
 
 ```text
 gymflow/
 ├── backend/
-│   ├── server.js               # Express application configuration & route mounting
-│   ├── config/
-│   │   ├── db.js               # Database connection (URI + In-Memory fallback)
-│   │   └── seed.js             # Realistic 16-member Indian seed dataset
-│   ├── models/                 # Mongoose schemas (Gym, User, Member, Plan, Payment, Attendance, etc.)
-│   ├── controllers/            # Core business logic & financial calculations
-│   ├── routes/                 # REST endpoints with auth protection
-│   ├── middleware/
-│   │   ├── auth.js             # JWT verification & tenant scoping
-│   │   └── upload.js           # Multer multipart file upload handling
-│   └── test/
-│       └── api.test.js         # Automated end-to-end integration test suite
+│   ├── config/         # Database connection (URI + memory fallback) and seed data
+│   ├── controllers/    # Request handlers for each domain
+│   ├── middleware/     # JWT auth guard and Multer upload config
+│   ├── models/         # Mongoose schemas (Gym, User, Member, Plan, Payment, etc.)
+│   ├── routes/         # Express API routers
+│   ├── test/           # Integration test suite
+│   ├── utils/          # asyncHandler helper
+│   └── server.js       # Express entry point
 ├── frontend/
-│   ├── index.html              # Clean Single Page Application entry
-│   ├── css/
-│   │   └── styles.css          # Design system (#09090B, 1px zinc borders, electric lime)
-│   └── js/
-│       ├── app.js              # SPA router, shell orchestrator, and Ctrl+K Command Palette
-│       ├── api.js              # Fetch client with auto JWT header injection
-│       ├── state.js            # Reactive application state store
-│       ├── components/         # Reusable modals, toasts, SVG charts, and icons
-│       └── views/              # Modular view renderers (Dashboard, Members, Attendance, etc.)
-├── uploads/
-│   └── avatars/                # Multer disk storage destination
+│   ├── css/            # Design system and UI animations
+│   ├── src/
+│   │   ├── components/ # Icons, Modal, Toast, Charts, CommandPalette, ReceiptModal
+│   │   ├── views/      # React views (Dashboard, Members, Attendance, Payments, etc.)
+│   │   ├── api.js      # Fetch client with JWT header injection
+│   │   ├── App.jsx     # Shell layout, routing, and SakuraRain integration
+│   │   └── main.jsx    # React entry point
+│   ├── index.html
+│   └── vite.config.js
+├── uploads/avatars/    # Stored member profile photos
 └── package.json
 ```
 
 ---
 
-## 📄 License
+## License
 
-This project is open-source under the [MIT License](LICENSE).
+MIT

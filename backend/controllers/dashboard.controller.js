@@ -2,6 +2,7 @@ const Member = require('../models/Member');
 const Payment = require('../models/Payment');
 const Attendance = require('../models/Attendance');
 const Gym = require('../models/Gym');
+const mlClient = require('../services/mlClient');
 
 function formatTimeAgo(date) {
   const seconds = Math.floor((new Date() - new Date(date)) / 1000);
@@ -96,9 +97,35 @@ exports.getDashboardStats = async (req, res) => {
       monthlyRevenue.push({ month: monthName, revenue: sum });
     }
 
-    // Expiring members formatting
+    // Expiring members formatting + ML renewal predictions
+    const expiringFeatures = await Promise.all(
+      expiringMembersList.map(async (m) => {
+        const thirtyDaysAgo = new Date(now);
+        thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+        const att30 = await Attendance.countDocuments({
+          gymId,
+          memberId: m._id,
+          checkInTime: { $gte: thirtyDaysAgo },
+        });
+        return mlClient.buildMemberFeatures(m, att30);
+      })
+    );
+
+    const [mlRenewalRes, mlHeatmapRes] = await Promise.all([
+      mlClient.predictRenewalsBatch(expiringFeatures),
+      mlClient.getRushHeatmap(recentAttendance),
+    ]);
+
+    const predById = {};
+    if (mlRenewalRes.ok && Array.isArray(mlRenewalRes.data)) {
+      mlRenewalRes.data.forEach((p) => {
+        predById[p.memberId] = p;
+      });
+    }
+
     const expiringFormatted = expiringMembersList.map((m) => {
       const daysLeft = Math.max(0, Math.ceil((new Date(m.membershipEndDate) - now) / (1000 * 60 * 60 * 24)));
+      const pred = predById[m._id.toString()];
       return {
         id: m._id,
         name: m.name,
@@ -107,6 +134,8 @@ exports.getDashboardStats = async (req, res) => {
         expiryDate: m.membershipEndDate,
         daysLeft,
         label: daysLeft === 0 ? 'Expires today' : `Expires in ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'}`,
+        renewalProbability: pred ? pred.renewalProbability : null,
+        riskLevel: pred ? pred.riskLevel : null,
       };
     });
 
@@ -170,6 +199,7 @@ exports.getDashboardStats = async (req, res) => {
         chartData: monthlyRevenue,
         recentActivity: activityItems.slice(0, 7),
         expiringMembers: expiringFormatted,
+        peakRush: mlHeatmapRes.ok && mlHeatmapRes.data ? mlHeatmapRes.data.peak : null,
       },
     });
   } catch (err) {

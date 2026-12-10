@@ -3,6 +3,7 @@ const Plan = require('../models/Plan');
 const Subscription = require('../models/Subscription');
 const Payment = require('../models/Payment');
 const Attendance = require('../models/Attendance');
+const mlClient = require('../services/mlClient');
 
 function generateReceiptNumber() {
   const year = new Date().getFullYear();
@@ -63,6 +64,14 @@ exports.getMemberById = async (req, res) => {
       Subscription.find({ memberId: member._id, gymId: req.user.gymId }).sort({ startDate: -1 }),
     ]);
 
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+    const attendance30d = attendanceList.filter((a) => new Date(a.checkInTime) >= thirtyDaysAgo).length;
+
+    const mlPrediction = await mlClient.predictSingleRenewal(
+      mlClient.buildMemberFeatures(member, attendance30d)
+    );
+
     return res.json({
       success: true,
       data: {
@@ -70,6 +79,7 @@ exports.getMemberById = async (req, res) => {
         attendance: attendanceList,
         payments: paymentsList,
         subscriptions: subscriptionsList,
+        renewalPrediction: mlPrediction.ok ? mlPrediction.data : null,
       },
     });
   } catch (err) {
